@@ -8,3 +8,6 @@ images-full/
 .lqip-tmp/
 
 node_modules/
+
+# Finder clutter
+.DS_Store
