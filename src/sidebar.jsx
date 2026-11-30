@@ -18,31 +18,31 @@ const cityMap = {
   Istanbul:  { tz: "Europe/Istanbul",      code: "TR" },
 };
 
-// The city for the rail clock comes from the visitor's own browser timezone
-// (IANA name, e.g. "Europe/Istanbul"). It used to call ipapi.co, which sent
-// every visitor's IP to a third party and stopped answering past its free
-// daily limit. Prefer a name already in cityMap so "America/New_York" shows
-// as "NYC" like the picker does; otherwise use the last segment of the zone.
-function metroFromTz(tz) {
-  const known = Object.entries(cityMap).find(([, cfg]) => cfg.tz === tz);
-  if (known) return known[0];
-  const seg = String(tz).split("/").pop();
-  return seg ? seg.replace(/_/g, " ") : "";
+// Time comes from the visitor's browser. The city name cannot: a timezone only
+// names one zone city per region (Cape Town reads "Africa/Johannesburg"), so
+// the city comes from an IP lookup (geojs.io, free, no key). If that fails we
+// show "Local" and never guess a city from the timezone.
+function browserTz() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; }
+  catch (e) { return undefined; }
 }
 
-function browserGeo() {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!tz) return null;
-    const city = metroFromTz(tz);
-    const known = Object.values(cityMap).find(cfg => cfg.tz === tz);
-    return city ? { city, code: known ? known.code : "", tz } : null;
-  } catch (e) { return null; }
-}
-
-// Shared hook, kept so the rail's call site does not change.
 function useGeoCity() {
-  return _useMemo(browserGeo, []);
+  const [geo, setGeo] = _useState(null); // { city, code } once the lookup answers
+  _useEffect(() => {
+    let alive = true;
+    fetch("https://get.geojs.io/v1/ip/geo.json", { referrerPolicy: "no-referrer" })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        const city = d && (d.city || d.country);
+        if (!alive || !city) return;
+        const code = d.city ? (d.country_code === "GB" ? "UK" : d.country_code || "") : "";
+        setGeo({ city, code });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  return _useMemo(() => geo && { ...geo, tz: browserTz() }, [geo]);
 }
 window.useGeoCity = useGeoCity;
 
@@ -115,7 +115,7 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
     return () => document.body.classList.remove("rail-min");
   }, [scrolled, isMobile]);
 
-  // Auto-detect from the browser timezone; falls back to manual clockCity tweak
+  // Auto-detect the city from the IP lookup
   const geo = useGeoCity(); // { city, code, tz }
   const [manualCity, setManualCity] = _useState(null); // set when user picks from menu
 
@@ -125,10 +125,8 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
       const cfg = cityMap[manualCity];
       return cfg ? { city: manualCity, code: cfg.code, tz: cfg.tz } : null;
     }
-    if (geo) return geo;
-    const fallback = cityMap[tweaks.clockCity] || cityMap.Sydney;
-    return { city: tweaks.clockCity || "Sydney", code: fallback.code, tz: fallback.tz };
-  }, [manualCity, geo, tweaks.clockCity]);
+    return geo || { city: "Local", code: "", tz: browserTz() };
+  }, [manualCity, geo]);
 
   const clock = useClock({ format: tweaks.clockFormat, seconds: tweaks.clockSeconds, ...resolved });
 
