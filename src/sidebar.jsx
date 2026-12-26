@@ -120,17 +120,6 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
       ))}
     </button>
 
-    {/* Mobile drawer backdrop */}
-    {isMobile && (
-      <div onClick={() => setMobileOpen(false)} style={{
-        position:"fixed", inset:0, zIndex:39,
-        background:"rgba(10,10,9,.4)",
-        opacity: mobileOpen ? 1 : 0,
-        pointerEvents: mobileOpen ? "auto" : "none",
-        transition:"opacity .3s ease",
-      }}/>
-    )}
-
     <FilmEdge fixed onMouseEnter={() => away && setOpen(true)} onMouseLeave={leave}/>
     <button className="rail-tab display" aria-expanded={open} tabIndex={away && !open ? 0 : -1}
       onMouseEnter={() => setOpen(true)} onClick={() => setOpen(true)}>Menu</button>
@@ -142,7 +131,7 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
       onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
       style={{
         position:"fixed", top:0, [side]:0, height:"100vh",
-        width: isMobile ? "min(320px, 82vw)" : "var(--rail-w)",
+        width:"var(--rail-w)",
         padding:"32px 36px 28px", boxSizing:"border-box",
         display:"flex", flexDirection:"column",
         background:"var(--bg) url(/paper.webp) 0 0/320px",
@@ -150,7 +139,6 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
         borderLeft: side === "right" ? "1px solid var(--line)" : "none",
         overflow:"hidden",
         zIndex:40,
-        boxShadow: (isMobile && mobileOpen) ? "0 0 60px rgba(0,0,0,.25)" : "none",
         transform: slideIn ? "translateX(0)" : (side === "left" ? "translateX(-100%)" : "translateX(100%)"),
         transition: "transform .7s cubic-bezier(.22,.8,.2,1)",
       }}
@@ -158,7 +146,7 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
       <FilmEdge/>
       <div style={{display:"flex", flexDirection:"column", flex:"1 1 auto", minHeight:0}}>
       {/* Clock row: Drew's local time and city */}
-      <div className="meta" style={{display:"flex",gap:14,alignItems:"center",justifyContent:"space-between"}}>
+      <div className="meta rail-clock" style={{display:"flex",gap:14,alignItems:"center",justifyContent:"space-between"}}>
         <span style={{fontVariantNumeric:"tabular-nums", flexShrink:1000}}>{clock.day} <span style={{opacity:.4,margin:"0 4px"}}>·</span> <span style={{whiteSpace:"nowrap"}}>{clock.time}</span></span>
         <span style={{color:"var(--fg)", opacity:.85, textAlign:"right"}}>{clock.city}</span>
       </div>

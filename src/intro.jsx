@@ -36,6 +36,11 @@ function Intro({ tweaks, onDone }){
     return () => ts.forEach(clearTimeout);
   }, []);
 
+  // .intro (set in index.html) keeps the page behind black and hidden on phones.
+  _ie(() => {
+    if (phase === "exit") document.documentElement.classList.remove("intro");
+  }, [phase]);
+
   const doExit = _ir(null);
   _ie(() => {
     doExit.current = () => {

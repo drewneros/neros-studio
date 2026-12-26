@@ -236,7 +236,8 @@ function Lightbox({shot, onClose}){
     const onKey = (e) => { if(e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow=""; };
+    document.documentElement.classList.add("viewing");
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow=""; document.documentElement.classList.remove("viewing"); };
   }, []);
   // Sits on <body>: <main> slides sideways when the menu goes, and a moved
   // parent would drag a fixed child along with it.

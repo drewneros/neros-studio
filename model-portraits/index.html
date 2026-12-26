@@ -598,12 +598,26 @@
     main{ margin-left:0 !important; margin-right:0 !important; padding-top:64px }
     .mobile-menu-btn{ display:flex !important }
     .sidebar-desktop{
-      width: min(322px, 84vw) !important;
-      padding: 30px 26px 26px !important;
+      width: 100% !important; height: 100dvh !important; border: 0 !important;
+      padding: 30px 26px 26px 30px !important;
       transition: transform .38s cubic-bezier(.2,.7,.2,1) !important;
     }
     html:not(.nav-open) .sidebar-desktop{ transform: translateX(-102%) !important }
     html.nav-open .sidebar-desktop{ transform: translateX(0) !important }
+    .rail-clock{ padding-left:42px }   /* clear of the close button */
+    .sidebar-desktop .film-edge{ -webkit-mask:linear-gradient(transparent,#000 72px calc(100% - 72px),transparent); mask:linear-gradient(transparent,#000 72px calc(100% - 72px),transparent) }
+    main{ transition:opacity .3s ease }
+    html.nav-open{ background:var(--bg) url(/paper.webp) 0 0/320px }
+    html.nav-open main{ opacity:0; visibility:hidden; transition:opacity .3s ease, visibility 0s .3s }
+  }
+  /* iPhone Safari 26 cuts fixed layers at the clock and the address bar, and the
+     page shows through both strips. Nothing can be drawn over them, so whenever a
+     layer covers the screen the page behind is hidden and takes its colour. */
+  @media (max-width: 860px), (pointer: coarse){
+    html.intro, html.intro body{ background:#000 }
+    html.viewing, html.viewing body, html.viewing .lightbox-inner{ background:#0a0a09 !important }
+    html:is(.intro, .viewing) :is(main, .mobile-menu-btn){ visibility:hidden }
+    html:is(.intro, .viewing) body::before{ display:none }
   }
   /* The rail leaves on scroll. Only transforms move, so the page never reflows:
      <main> keeps its width and slides half a rail over, into the middle. */
@@ -706,7 +720,7 @@
 <!-- Precompiled app (npm run build). React is inside; no Babel in the browser. -->
 <script src="/buy.js" defer></script>
 <script>window.__PAGE__="talent"</script>
-<script defer src="dist/app.js?v=4383b9ea" onerror="document.documentElement.className=''"></script>
+<script defer src="dist/app.js?v=a504cb8c" onerror="document.documentElement.className=''"></script>
 
 </body>
 </html>
