@@ -1,9 +1,23 @@
+// Set on the category pages that build.mjs writes. Undefined on the home page.
+const PAGE = window.CATEGORIES.find(c => c.id === window.__PAGE__);
+const HOME_IDS = ["work","about","services","guides","contact"];
+// A link such as /#guides goes straight there, without the intro.
+const HASH_ID = HOME_IDS.find(id => "#" + id === window.location.hash);
+
 const { useEffect: _aue, useState: _aus, useCallback: _auc } = React;
 
 function App(){
   const [tweaks, setTweak] = window.useTweaks(window.__TWEAK_DEFAULTS__);
   const [current, setCurrent] = _aus("work");
-  const [introDone, setIntroDone] = _aus(false);
+  const [introDone, setIntroDone] = _aus(Boolean(PAGE || HASH_ID));
+  // Behind the opening photo the rest of the page is built in small pieces, so a
+  // phone stays responsive while it happens.
+  const [rest, setRest] = _aus(Boolean(PAGE || HASH_ID));
+  _aue(() => {
+    if (rest) return;
+    const id = setTimeout(() => React.startTransition(() => setRest(true)), 60);
+    return () => clearTimeout(id);
+  }, []);
 
   // Apply theme + accent + grain to :root
   _aue(() => {
@@ -14,13 +28,17 @@ function App(){
       teal:  "oklch(0.55 0.05 205)",
     };
     document.documentElement.style.setProperty("--film-ochre", accents[tweaks.accent] || accents.ochre);
-    document.documentElement.style.setProperty("--grain-opacity", tweaks.grain ? ".045" : "0");
+    document.documentElement.style.setProperty("--grain-opacity", tweaks.grain ? ".04" : "0");
   }, [tweaks.theme, tweaks.accent, tweaks.grain]);
 
   // Lock page scroll while the intro overlay is up; release on enter.
   _aue(() => {
     document.body.style.overflow = introDone ? "" : "hidden";
-    if (introDone) window.scrollTo(0, 0);
+    if (introDone) {
+      const target = HASH_ID && document.getElementById(HASH_ID);
+      const go = () => window.scrollTo(0, target ? target.getBoundingClientRect().top + window.scrollY - 24 : 0);
+      go();
+    }
     return () => { document.body.style.overflow = ""; };
   }, [introDone]);
 
@@ -31,12 +49,12 @@ function App(){
   // the threshold fraction of the viewport (e.g. "about"), so this uses
   // position instead of visible area.
   _aue(() => {
-    const ids = ["work","about","services","guides","contact"];
+    const ids = HOME_IDS;
     const sections = ids.map(id => document.getElementById(id)).filter(Boolean);
     if(!sections.length) return;
     const LINE = 140; // px from top of viewport
     const onScroll = () => {
-      let active = sections[0].id;
+      let active = "work";
       for(const s of sections){
         if(s.getBoundingClientRect().top <= LINE) active = s.id;
       }
@@ -45,12 +63,15 @@ function App(){
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [rest]);
 
   // run reveal observer
   window.useReveal();
+  window.usePointerPlay();
 
   const onNav = _auc((id) => {
+    if(PAGE && !document.getElementById(id)){ window.location.href = id === "top" ? "/" : "/#" + id; return; }
+    if(PAGE && id === "work"){ window.location.href = "/#work"; return; }
     if(id === "top"){ window.scrollTo({top:0, behavior:"smooth"}); return; }
     const el = document.getElementById(id);
     if(el){
@@ -74,10 +95,14 @@ function App(){
         marginLeft: side === "left" ? "var(--rail-w)" : 0,
         marginRight: side === "right" ? "var(--rail-w)" : 0,
       }}>
-        <GallerySection tweaks={tweaks}/>
-        <About/>
-        <Guides/>
-        <Contact/>
+        {!rest ? null : PAGE ? <CategoryPage cat={PAGE} tweaks={tweaks}/> : <>
+          <GallerySection tweaks={tweaks}/>
+          <FullFrame/>
+          <Marquee/>
+          <About/>
+          <Guides/>
+        </>}
+        {rest && <Contact/>}
       </main>
 
       <Tweaks tweaks={tweaks} setTweak={setTweak}/>

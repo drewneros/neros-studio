@@ -28,22 +28,6 @@ function Tweaks({ tweaks, setTweak }){
         options={[{value:"24h", label:"24h"},{value:"12h", label:"12h"}]}
         onChange={(v) => setTweak("clockFormat", v)}/>
       <TweakToggle label="Show seconds" value={tweaks.clockSeconds} onChange={(v) => setTweak("clockSeconds", v)}/>
-      <TweakSelect label="City" value={tweaks.clockCity}
-        options={[
-          {value:"Sydney",    label:"Sydney · AU"},
-          {value:"Melbourne", label:"Melbourne · AU"},
-          {value:"Tokyo",     label:"Tokyo · JP"},
-          {value:"Dubai",     label:"Dubai · AE"},
-          {value:"Istanbul",  label:"Istanbul · TR"},
-          {value:"Belgrade",  label:"Belgrade · RS"},
-          {value:"Paris",     label:"Paris · FR"},
-          {value:"Lisbon",    label:"Lisbon · PT"},
-          {value:"London",    label:"London · UK"},
-          {value:"NYC",       label:"New York · US"},
-          {value:"LA",        label:"Los Angeles · US"},
-          {value:"Bali",      label:"Bali · ID"},
-        ]}
-        onChange={(v) => setTweak("clockCity", v)}/>
 
       <TweakSection label="Gallery"/>
       <TweakRadio label="Density" value={tweaks.galleryDensity}

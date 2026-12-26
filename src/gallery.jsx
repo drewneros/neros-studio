@@ -1,27 +1,20 @@
-// Gallery: category sections with masonry layout. Header shows count + accent.
+// Gallery: category sections with masonry layout. Header shows the name only, no photo counts.
 // Clicking an image opens a fullscreen lightbox with the AI-generated alt text.
 
 const { useState: _gus, useEffect: _gue, useMemo: _gum } = React;
 
 function GallerySection({ tweaks }){
-  const [shotCount, setShotCount] = _gus(window.ALL_SHOTS.length);
-  _gue(() => {
-    const onPublish = () => setShotCount(window.ALL_SHOTS.length);
-    window.addEventListener("dn:published", onPublish);
-    return () => window.removeEventListener("dn:published", onPublish);
-  }, []);
-
   return (
     <section id="work" data-screen-label="01 Work" className="section">
-      {/* No eyebrow. The heading is the label. It is the page's one h1, and it
-          stays generic because the work happens wherever the job is. */}
-      <header className="work-head">
-        <h1 className="display t-display" style={{margin:0, fontWeight:"inherit"}}>
-          Work <span className="work-city">worldwide</span>.
-        </h1>
-        <p className="meta work-count">
-          {shotCount} frames, {window.CATEGORIES.length} bodies of work
+      {/* No eyebrow. "Work worldwide." stays the big line. The h1 under it says
+          who, what and where, because search engines read the h1 and the big
+          line names none of the three. */}
+      <header className="work-head work-home">
+        <p className="display t-display work-big">
+          <span className="slide-a">Work</span> <span className="slide-b"><span className="work-city">worldwide</span>.</span>
         </p>
+        <h1 className="t-body work-who">Drew Neros, fashion photographer in {STUDIO.city}</h1>
+        <p className="display t-sub italic work-note">I've stood on both<br /> sides of the lens.</p>
       </header>
 
       <CategoryGalleries tweaks={tweaks} />
@@ -58,7 +51,7 @@ function CategoryGalleries({ tweaks }){
   }
 
   return (
-    <div style={{display:"flex", flexDirection:"column", gap:72}}>
+    <div style={{display:"flex", flexDirection:"column", gap:"var(--s-7)"}}>
       {populated.map((cat, idx) => (
         <CategoryBlock key={cat.id} cat={cat} idx={idx} density={tweaks.galleryDensity} onOpen={setOpenShot}/>
       ))}
@@ -68,11 +61,11 @@ function CategoryGalleries({ tweaks }){
 }
 
 // The gallery column count follows the viewport, not just the density tweak:
-// 3+ on a desktop, 2 on a tablet, 2 on a phone (a photographer's grid at one
+// 4 on a desktop, 3 on a small laptop or tablet, 2 on a phone (a photographer's grid at one
 // column is too sparse; at three, phone thumbnails were ~104px).
 function useGalleryCols(density){
-  const base = density === "compact" ? 4 : density === "loose" ? 2 : 3;
-  const pick = (w) => w <= 700 ? Math.min(base, 2) : w <= 1100 ? Math.min(base, 3) : base;
+  const base = density === "compact" ? 5 : density === "loose" ? 3 : 4;
+  const pick = (w) => w <= 700 ? Math.min(base, 2) : w <= 1200 ? Math.min(base, 3) : base;
   const [cols, setCols] = _gus(() => pick(typeof window !== "undefined" ? window.innerWidth : 1440));
   _gue(() => {
     const on = () => setCols(pick(window.innerWidth));
@@ -83,36 +76,116 @@ function useGalleryCols(density){
 }
 
 function CategoryBlock({ cat, idx, density, onOpen }){
-  const cols = useGalleryCols(density);
-  const shots = window.ALL_SHOTS.filter(s => s.cat === cat.id);
+  const shots = window.shotsFor(cat.id, true);
   if (!shots.length) return null;
-  const ratios = shots.map(s => (s.ah || 5) / (s.aw || 4));
   return (
     <div className="cat-block">
-      {/* Title and count on one baseline. The old "01 / 03" counter told the
-          reader nothing they could not see; the frame count does. */}
       <div className="cat-head">
-        <h3 className="display t-title" style={{margin:0}}>{cat.name}</h3>
-        <span className="meta cat-count">
-          <span className="dot" style={{background:cat.accent}}/>
-          {shots.length} frames
-        </span>
+        <h2 className="display t-title" style={{margin:0}}><a href={cat.path}>{cat.name}</a></h2>
       </div>
-
       <p className="t-body measure cat-blurb">{cat.blurb}</p>
-
-      <Masonry cols={cols} gap={12} ratios={ratios}>
-        {shots.map((s, i) => (
-          <button
-            key={s.id}
-            onClick={() => onOpen(s)}
-            style={{display:"block", border:0, padding:0, background:"transparent", textAlign:"left"}}
-          >
-            <ShotImage file={s.previewUrl ? s : null} shot={s} accent={i === 0 ? cat.accent : null} eager={idx === 0 && i < 3} />
-          </button>
-        ))}
-      </Masonry>
+      <ShotGrid shots={shots} density={density} eager={idx === 0} drift onOpen={onOpen}/>
+      <Btn href={cat.path} className="cat-all">{cat.all}</Btn>
     </div>
+  );
+}
+
+// Magazine spreads are landscape and die at a third of the page, so the first
+// two run side by side above the columns. Prints land slightly crooked and
+// straighten as they come up; every second column drifts against the scroll.
+function ShotGrid({ shots, density, eager, drift, onOpen }){
+  const cols = useGalleryCols(density);
+  const isWide = (s) => (s.ah || 5) / (s.aw || 4) < .75;
+  const lead = shots.length > 1 && isWide(shots[0]) && isWide(shots[1]) ? shots.slice(0, 2) : [];
+  const rest = shots.slice(lead.length);
+  const ratios = shots.map(s => (s.ah || 5) / (s.aw || 4)).slice(lead.length);
+  const ref = React.useRef(null);
+
+  // Phones get the arrival once, by class, so no tile keeps its own GPU layer.
+  _gue(() => {
+    const box = ref.current;
+    if(!box || !("IntersectionObserver" in window) || !window.matchMedia("(hover:none) and (prefers-reduced-motion: no-preference)").matches) return;
+    const tiles = [...box.querySelectorAll(".tile")].filter(t => t.getBoundingClientRect().top > window.innerHeight);
+    const io = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ e.target.classList.remove("wait"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -6% 0px" });
+    tiles.forEach(t => { t.classList.add("wait"); io.observe(t); });
+    return () => { io.disconnect(); tiles.forEach(t => t.classList.remove("wait")); };
+  }, [cols, shots.length]);
+
+  const tile = (s, i, sizes) => (
+    <button key={s.id} className="tile" data-tilt onClick={() => onOpen(s)} style={{"--tw": [-1.7, 1.3, 2, -1.1, 1.6][i % 5]}}>
+      <ShotImage file={s.previewUrl ? s : null} shot={s} eager={eager && i < 3} sizes={sizes} />
+    </button>
+  );
+  return (
+    <div ref={ref} className={drift ? "shots drift" : "shots"}>
+      {lead.length > 0 && <div className="shots-lead">{lead.map((s, i) => tile(s, i, "(max-width: 700px) 100vw, 50vw"))}</div>}
+      <Masonry cols={cols} gap={14} ratios={ratios}>{rest.map((s, i) => tile(s, i + lead.length))}</Masonry>
+    </div>
+  );
+}
+
+// The pause in the middle of the scroll: one photo, edge to edge. The crosshair
+// focuses on everything in it: him, each sheep, the leaves, the words. The stage keeps the photo's own shape while it
+// covers the band, so the focus boxes stay on them at any screen size.
+// left, top, width, height, in % of the photo. Later boxes win where they overlap.
+const FULL_FOCUS = [
+  [78, 14, 12.5, 25],          // leaves in the light
+  [0, 64, 4, 8], [4.8, 63, 6.1, 10.8], [10.5, 62.4, 4.9, 11], [15, 64, 4.6, 9.8], [20.2, 63, 8.6, 12],
+  [33.4, 62, 10.5, 12], [53.4, 57, 9.8, 15], [68.4, 53.4, 7, 14.4], [74.6, 53, 8, 16],
+  [45.6, 44, 8.4, 50], [46.9, 44, 4.6, 10],   // him, then his face
+];
+function FocusBoxes({ at }){
+  return at.map(([left, top, width, height], i) => (
+    <span key={i} className="full-focus" data-crosshair-target style={{left:left+"%", top:top+"%", width:width+"%", height:height+"%"}}/>
+  ));
+}
+
+function FullFrame(){
+  const box = React.useRef(null);
+  return (
+    <section ref={box} className="full-frame" data-screen-label="Full frame" aria-label="Istanbul">
+      <div className="full-stage">
+        <img src="images/_-14_2.webp" alt="Man in a white tank top in a dry field, sheep grazing behind him, photographed by Drew Neros in Istanbul" loading="lazy" decoding="async" width="1600" height="900"/>
+        <FocusBoxes at={FULL_FOCUS}/>
+      </div>
+      <p className="display t-title italic full-line"><span data-crosshair-target>I photograph people<br/>in cities I don't live in.</span></p>
+      <span className="meta full-meta" data-crosshair-target>Istanbul</span>
+      <Viewfinder within={box}/>
+    </section>
+  );
+}
+
+// One category on its own page (/fashion-editorial/, /model-portraits/,
+// /product-photography/). build.mjs writes those pages from index.html and
+// sets window.__PAGE__ to the category id.
+function CategoryPage({ cat, tweaks }){
+  const [openShot, setOpenShot] = _gus(null);
+  const [city, setCity] = _gus(null);
+  const all = window.shotsFor(cat.id);
+  const cities = [...new Set(all.map(s => s.city).filter(Boolean))];
+  const shots = city ? all.filter(s => s.city === city) : all;
+  return (
+    <section id="work" data-screen-label="01 Work" className="section">
+      <header className="work-head">
+        <p className="display t-display work-big">{cat.name}<span className="work-city">.</span></p>
+        <h1 className="t-body work-who">{cat.heading}</h1>
+      </header>
+      <nav className="cat-tabs" aria-label="Work">
+        {window.CATEGORIES.map(c => (
+          <a key={c.id} href={c.path} className="display t-sub" aria-current={c.id === cat.id ? "page" : undefined}>{c.name}</a>
+        ))}
+      </nav>
+      {cities.length > 3 && (
+        <div className="city-tabs" role="group" aria-label="Filter by city">
+          {[null, ...cities].map(c => (
+            <button key={c || "all"} className="meta" aria-pressed={city === c} onClick={() => setCity(c)}>{c || "Everywhere"}</button>
+          ))}
+        </div>
+      )}
+      <ShotGrid key={city || "all"} shots={shots} density={tweaks.galleryDensity} eager onOpen={setOpenShot}/>
+      <Btn href="/#work" back className="cat-all">Back to all work</Btn>
+      {openShot && <Lightbox shot={openShot} onClose={() => setOpenShot(null)}/>}
+    </section>
   );
 }
 
@@ -124,16 +197,35 @@ function Masonry({cols=3, gap=16, ratios=[], children}){
   const arr = React.Children.toArray(children);
   const columns = Array.from({length: cols}, () => []);
   const heights = new Array(cols).fill(0);
-  arr.forEach((child, i) => {
+  const tall = (i) => (ratios[i] || 1.25) + 0.05; // ratio is height per unit width
+  arr.forEach((_, i) => {
     let c = 0;
     for (let k = 1; k < cols; k++) if (heights[k] < heights[c]) c = k;
-    columns[c].push(child);
-    heights[c] += (ratios[i] || 1.25) + 0.05; // ratio is height per unit width
+    columns[c].push(i);
+    heights[c] += tall(i);
   });
+  // Then swap photos between columns, near the end only, while that makes the
+  // bottoms more even. The first row never moves.
+  const spread = (h) => { const m = h.reduce((a, b) => a + b, 0) / cols; return h.reduce((a, b) => a + (b - m) ** 2, 0); };
+  for (let round = 0; round < 12; round++) {
+    let best = null, now = spread(heights) - 1e-6;
+    for (let a = 0; a < cols; a++) for (let b = a + 1; b < cols; b++)
+      columns[a].forEach((x, ai) => columns[b].forEach((y, bi) => {
+        if (!ai || !bi || Math.min(x, y) < arr.length - cols * 4) return;
+        const h = heights.slice(), d = tall(y) - tall(x);
+        h[a] += d; h[b] -= d;
+        const v = spread(h);
+        if (v < now) { now = v; best = { a, b, ai, bi, h }; }
+      }));
+    if (!best) break;
+    const { a, b, ai, bi, h } = best;
+    [columns[a][ai], columns[b][bi]] = [columns[b][bi], columns[a][ai]];
+    h.forEach((v, k) => { heights[k] = v; });
+  }
   return (
     <div style={{display:"grid", gridTemplateColumns:`repeat(${cols}, 1fr)`, gap}}>
       {columns.map((col, i) => (
-        <div key={i} style={{display:"flex", flexDirection:"column", gap}}>{col}</div>
+        <div key={i} className="shots-col" style={{display:"flex", flexDirection:"column", gap}}>{col.map(i => arr[i])}</div>
       ))}
     </div>
   );
@@ -146,7 +238,9 @@ function Lightbox({shot, onClose}){
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow=""; };
   }, []);
-  return (
+  // Sits on <body>: <main> slides sideways when the menu goes, and a moved
+  // parent would drag a fixed child along with it.
+  return ReactDOM.createPortal(
     <div style={{
       position:"fixed", inset:0, zIndex:200,
       background:"rgba(8,8,7,.94)", color:"#F4F1EA",
@@ -185,7 +279,7 @@ function Lightbox({shot, onClose}){
         {shot.city && <div className="meta" style={{color:"rgba(255,255,255,.6)"}}>Shot in {shot.city}</div>}
 
       </div>
-    </div>
+    </div>, document.body
   );
 }
 

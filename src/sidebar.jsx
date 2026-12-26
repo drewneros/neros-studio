@@ -1,52 +1,9 @@
 // Sidebar / left rail with brand, live clock, italic statement, nav, contact.
 // Renders persistently and is the spine of the editorial layout.
 
-const { useEffect: _useEffect, useState: _useState, useMemo: _useMemo } = React;
+const { useEffect: _useEffect, useState: _useState } = React;
 
-const cityMap = {
-  Sydney:    { tz: "Australia/Sydney",     code: "AU" },
-  Melbourne: { tz: "Australia/Melbourne",  code: "AU" },
-  Belgrade:  { tz: "Europe/Belgrade",      code: "RS" },
-  Lisbon:    { tz: "Europe/Lisbon",        code: "PT" },
-  London:    { tz: "Europe/London",        code: "UK" },
-  NYC:       { tz: "America/New_York",     code: "US" },
-  LA:        { tz: "America/Los_Angeles",  code: "US" },
-  Tokyo:     { tz: "Asia/Tokyo",           code: "JP" },
-  Dubai:     { tz: "Asia/Dubai",           code: "AE" },
-  Paris:     { tz: "Europe/Paris",         code: "FR" },
-  Bali:      { tz: "Asia/Makassar",        code: "ID" },
-  Istanbul:  { tz: "Europe/Istanbul",      code: "TR" },
-};
-
-// Time comes from the visitor's browser. The city name cannot: a timezone only
-// names one zone city per region (Cape Town reads "Africa/Johannesburg"), so
-// the city comes from an IP lookup (geojs.io, free, no key). If that fails we
-// show "Local" and never guess a city from the timezone.
-function browserTz() {
-  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; }
-  catch (e) { return undefined; }
-}
-
-function useGeoCity() {
-  const [geo, setGeo] = _useState(null); // { city, code } once the lookup answers
-  _useEffect(() => {
-    let alive = true;
-    fetch("https://get.geojs.io/v1/ip/geo.json", { referrerPolicy: "no-referrer" })
-      .then(r => r.ok ? r.json() : null)
-      .then(d => {
-        const city = d && (d.city || d.country);
-        if (!alive || !city) return;
-        const code = d.city ? (d.country_code === "GB" ? "UK" : d.country_code || "") : "";
-        setGeo({ city, code });
-      })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  return _useMemo(() => geo && { ...geo, tz: browserTz() }, [geo]);
-}
-window.useGeoCity = useGeoCity;
-
-function useClock({ format = "24h", seconds = true, tz, city, code }){
+function useClock({ format = "24h", seconds = true, tz, city }){
   const [now, setNow] = _useState(() => new Date());
   _useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -58,36 +15,46 @@ function useClock({ format = "24h", seconds = true, tz, city, code }){
   if(seconds) timeOpts.second = "2-digit";
   const time = now.toLocaleTimeString("en-GB", timeOpts).toUpperCase();
 
-  return { day, time, code, city };
+  return { day, time, city };
 }
 
 function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true }){
   const side = tweaks.menuSide === "right" ? "right" : "left";
-  const [cityMenu, setCityMenu] = _useState(false);
 
-  // Rail auto-minimizes once you scroll past the top region. Expands on hover,
-  // on scroll-back-to-top, or when the user clicks the minimized tab to pin it.
-  const [scrolled, setScrolled] = _useState(false);
-  const [hover, setHover] = _useState(false);
-  const [pinned, setPinned] = _useState(false); // user clicked the tab open
+  // The rail slides away once you scroll and comes back at the top. Nothing is
+  // resized: <main> keeps its width and slides half a rail over, so it ends up
+  // centred. (Folding used to resize the page, which moved the scroll position
+  // and unfolded it again.) Hidden, it opens over the page from the edge.
+  const [away, setAway] = _useState(() => window.scrollY > 200);
+  const [open, setOpen] = _useState(false);
+  _useEffect(() => {
+    const on = () => {
+      const y = window.scrollY;
+      setAway(a => a ? y > 60 : y > 200);
+      if (y <= 60) setOpen(false);
+    };
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  _useEffect(() => {
+    const el = document.documentElement;
+    el.classList.toggle("rail-away", away);
+    el.classList.toggle("rail-open", open);
+  }, [away, open]);
+  _useEffect(() => {
+    if (!open) return;
+    const key = (e) => { if (e.key === "Escape") setOpen(false); };
+    const out = (e) => { if (!e.target.closest(".sidebar-desktop, .rail-tab")) setOpen(false); };
+    window.addEventListener("keydown", key);
+    window.addEventListener("pointerdown", out);
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("pointerdown", out); };
+  }, [open]);
+
   const [isMobile, setIsMobile] = _useState(
     typeof window !== "undefined" && window.matchMedia("(max-width: 860px)").matches
   );
   const [mobileOpen, setMobileOpen] = _useState(false);
-
-  const collapsed = !isMobile && scrolled && !hover && !pinned;
-
-  _useEffect(() => {
-    const THRESHOLD = 220; // px scrolled before the rail minimizes
-    const onScroll = () => {
-      const past = window.scrollY > THRESHOLD;
-      setScrolled(past);
-      if (!past) setPinned(false); // back at the top: forget the pin
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   _useEffect(() => {
     const mq = window.matchMedia("(max-width: 860px)");
@@ -95,6 +62,12 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
+
+  // The film strip lies on top of the rail, so crossing between them is not leaving.
+  const leave = (e) => {
+    const to = e.relatedTarget;
+    if (!(to && to.closest && to.closest(".sidebar-desktop, .film-fixed, .rail-tab"))) setOpen(false);
+  };
 
   // Mobile drawer: CSS (index.html, <=860px) owns the slide + width via a
   // .nav-open class on <html>. Doing it in CSS instead of inline style avoids
@@ -108,27 +81,8 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
     };
   }, [isMobile, mobileOpen]);
 
-  // Reflow <main> to reclaim the space (desktop only, via index.html rule).
-  // Follows the minimized state so a hover/pin expand overlays content.
-  _useEffect(() => {
-    document.body.classList.toggle("rail-min", !isMobile && scrolled);
-    return () => document.body.classList.remove("rail-min");
-  }, [scrolled, isMobile]);
-
-  // Auto-detect the city from the IP lookup
-  const geo = useGeoCity(); // { city, code, tz }
-  const [manualCity, setManualCity] = _useState(null); // set when user picks from menu
-
-  // Resolve what to display: manual pick > geo > tweaks default
-  const resolved = _useMemo(() => {
-    if (manualCity) {
-      const cfg = cityMap[manualCity];
-      return cfg ? { city: manualCity, code: cfg.code, tz: cfg.tz } : null;
-    }
-    return geo || { city: "Local", code: "", tz: browserTz() };
-  }, [manualCity, geo]);
-
-  const clock = useClock({ format: tweaks.clockFormat, seconds: tweaks.clockSeconds, ...resolved });
+  // The clock and city are Drew's (STUDIO in data.jsx), never the visitor's.
+  const clock = useClock({ format: tweaks.clockFormat, seconds: tweaks.clockSeconds, ...STUDIO });
 
   const items = [
     { id: "work",      label: "Work" },
@@ -137,8 +91,6 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
     { id: "guides",    label: "Guides" },
     { id: "contact",   label: "Contact" },
   ];
-
-  const cities = ["Sydney","Melbourne","NYC","LA","London","Paris","Lisbon","Istanbul","Belgrade","Tokyo","Dubai","Bali"];
 
   return (
     <>
@@ -150,7 +102,7 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
       onClick={() => setMobileOpen(v => !v)}
       style={{
         position:"fixed", top:14, [side]:14, zIndex:50,
-        width:44, height:44, borderRadius:12,
+        width:44, height:44, borderRadius:15,
         display:"none", alignItems:"center", justifyContent:"center",
         gap:4, flexDirection:"column",
         background:"var(--bg)", border:"1px solid var(--line-strong)",
@@ -179,132 +131,42 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
       }}/>
     )}
 
+    <FilmEdge fixed onMouseEnter={() => away && setOpen(true)} onMouseLeave={leave}/>
+    <button className="rail-tab display" aria-expanded={open} tabIndex={away && !open ? 0 : -1}
+      onMouseEnter={() => setOpen(true)} onClick={() => setOpen(true)}>Menu</button>
+
     <aside
       className="sidebar-desktop"
-      onMouseEnter={() => !isMobile && setHover(true)}
-      onMouseLeave={() => !isMobile && setHover(false)}
-      onClick={() => { if (!isMobile && collapsed) setPinned(true); }}
+      onMouseLeave={leave}
+      onFocus={() => away && setOpen(true)}
+      onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
       style={{
         position:"fixed", top:0, [side]:0, height:"100vh",
-        width: isMobile ? "min(320px, 82vw)" : (collapsed ? "56px" : "var(--rail-w)"),
-        padding: collapsed ? "32px 8px 28px" : "32px 36px 28px", boxSizing:"border-box",
+        width: isMobile ? "min(320px, 82vw)" : "var(--rail-w)",
+        padding:"32px 36px 28px", boxSizing:"border-box",
         display:"flex", flexDirection:"column",
-        background:"var(--bg)",
+        background:"var(--bg) url(/paper.webp) 0 0/320px",
         borderRight: side === "left" ? "1px solid var(--line)" : "none",
         borderLeft: side === "right" ? "1px solid var(--line)" : "none",
         overflow:"hidden",
-        cursor: (!isMobile && collapsed) ? "pointer" : "default",
         zIndex:40,
         boxShadow: (isMobile && mobileOpen) ? "0 0 60px rgba(0,0,0,.25)" : "none",
         transform: slideIn ? "translateX(0)" : (side === "left" ? "translateX(-100%)" : "translateX(100%)"),
-        transition: "transform .4s cubic-bezier(.2,.7,.2,1), width .4s cubic-bezier(.2,.7,.2,1), padding .4s ease",
-        willChange:"transform, width",
+        transition: "transform .7s cubic-bezier(.22,.8,.2,1)",
       }}
     >
-      {/* Minimized tab — the clickable affordance when collapsed */}
-      <div aria-hidden={!collapsed} style={{
-        position:"absolute", inset:0, zIndex:1,
-        display:"flex", flexDirection:"column", alignItems:"center",
-        paddingTop:34, gap:14,
-        opacity: collapsed ? 1 : 0,
-        pointerEvents:"none",
-        transition:"opacity .25s ease",
-      }}>
-        <span className="display" style={{fontSize:18, fontWeight:600, letterSpacing:"-0.045em"}}>
-          D<span style={{opacity:.35}}>_</span>N
-        </span>
-        <span title="Open menu" style={{
-          display:"flex", flexDirection:"column", alignItems:"center", gap:4,
-          padding:"8px 7px", borderRadius:9,
-          border:"1px solid var(--line-strong)",
-        }}>
-          {[0,1,2].map(i => (
-            <span key={i} style={{width:16, height:1.5, background:"var(--fg)", opacity:.65}}/>
-          ))}
-        </span>
-      </div>
-
-      {/* Full rail content. The panel widens over .4s; if the text fades in at
-          the same time you watch it reflow and rewrap at 56px width first.
-          So: hold it hidden, and only fade in after the width has settled
-          (delay ~= width duration). Collapsing hides it at once — no delay on
-          the way out. `visibility` keeps the mid-transition reflow off-screen
-          instead of just transparent. */}
-      <div style={{
-        display:"flex", flexDirection:"column", flex:"1 1 auto", minHeight:0,
-        opacity: collapsed ? 0 : 1,
-        visibility: collapsed ? "hidden" : "visible",
-        pointerEvents: collapsed ? "none" : "auto",
-        transition: collapsed
-          ? "opacity .12s ease, visibility 0s linear .12s"
-          : "opacity .26s ease .42s, visibility 0s linear .42s",
-      }}>
-      {/* Pinned-open: small control to re-collapse (desktop, scrolled) */}
-      {!isMobile && pinned && scrolled && (
-        <button
-          onClick={(e) => { e.stopPropagation(); setPinned(false); setHover(false); }}
-          className="meta"
-          style={{
-            position:"absolute", top:8, [side === "left" ? "right" : "left"]:8, zIndex:2,
-            width:26, height:26, borderRadius:8,
-            display:"flex", alignItems:"center", justifyContent:"center",
-            border:"1px solid var(--line-strong)", color:"var(--fg-soft)",
-          }}
-          title="Minimize menu"
-        >{side === "left" ? "‹" : "›"}</button>
-      )}
-      {/* Clock row + clickable city */}
+      <FilmEdge/>
+      <div style={{display:"flex", flexDirection:"column", flex:"1 1 auto", minHeight:0}}>
+      {/* Clock row: Drew's local time and city */}
       <div className="meta" style={{display:"flex",gap:14,alignItems:"center",justifyContent:"space-between"}}>
-        <span style={{fontVariantNumeric:"tabular-nums"}}>{clock.day} <span style={{opacity:.4,margin:"0 4px"}}>·</span> {clock.time}</span>
-        <button
-          onClick={() => setCityMenu(!cityMenu)}
-          className="meta"
-          style={{
-            display:"inline-flex", alignItems:"center", gap:6,
-            color:"var(--fg)", opacity:.85,
-            padding:"3px 8px", borderRadius:999,
-            background: cityMenu ? "color-mix(in oklch, var(--fg) 10%, transparent)" : "transparent",
-            transition:"background .2s",
-          }}
-          title="Change city"
-        >
-          {clock.code ? `${clock.city} · ${clock.code}` : clock.city}
-          <span style={{fontSize:9, opacity:.6}}>▾</span>
-        </button>
+        <span style={{fontVariantNumeric:"tabular-nums", flexShrink:1000}}>{clock.day} <span style={{opacity:.4,margin:"0 4px"}}>·</span> <span style={{whiteSpace:"nowrap"}}>{clock.time}</span></span>
+        <span style={{color:"var(--fg)", opacity:.85, textAlign:"right"}}>{clock.city}</span>
       </div>
-
-      {/* City menu */}
-      {cityMenu && (
-        <div style={{
-          marginTop:10, padding:8,
-          background:"color-mix(in oklch, var(--fg) 5%, transparent)",
-          borderRadius:8,
-          display:"grid", gridTemplateColumns:"1fr 1fr", gap:4,
-        }}>
-          <button onClick={() => { setManualCity(null); setCityMenu(false); }}
-            className="meta"
-            style={{
-              textAlign:"left", padding:"6px 8px", borderRadius:6, gridColumn:"1/-1",
-              color: !manualCity ? "var(--fg)" : "var(--fg-soft)",
-              background: !manualCity ? "color-mix(in oklch, var(--fg) 8%, transparent)" : "transparent",
-            }}>Auto-detect {geo ? `(${geo.city})` : ""}</button>
-          {cities.map(c => (
-            <button key={c} onClick={() => { setManualCity(c); setCityMenu(false); }}
-              className="meta"
-              style={{
-                textAlign:"left", padding:"6px 8px", borderRadius:6,
-                color: manualCity === c ? "var(--fg)" : "var(--fg-soft)",
-                background: manualCity === c ? "color-mix(in oklch, var(--fg) 8%, transparent)" : "transparent",
-              }}
-            >{c}</button>
-          ))}
-        </div>
-      )}
 
       {/* Brand */}
       <div style={{marginTop:44}}>
         <button onClick={() => { onNav && onNav("top"); setMobileOpen(false); }} style={{textAlign:"left"}}>
-          <div className="display" style={{fontSize:36, lineHeight:1, letterSpacing:"-0.045em", fontWeight:600}}>
+          <div className="display" style={{fontSize:"clamp(30px, 2.5vw, 36px)", lineHeight:1, letterSpacing:"-0.045em", fontWeight:600}}>
             Neros<span style={{opacity:.35, margin:"0 1px"}}>_</span>Studio<span style={{opacity:.5}}>.</span>
           </div>
           <div className="meta" style={{marginTop:14}}>Photographer / Retoucher</div>
@@ -313,8 +175,8 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
 
       {/* Italic statement */}
       <p style={{
-        marginTop:36, fontFamily:"var(--sans)", fontStyle:"italic",
-        fontSize:14, lineHeight:1.5, color:"var(--fg-soft)", maxWidth:"24ch",
+        marginTop:36, fontFamily:"var(--serif)", fontStyle:"italic",
+        fontSize:17, lineHeight:1.35, color:"var(--fg-soft)", maxWidth:"24ch",
         margin:"36px 0 0",
       }}>
         Portraits, editorials<br/>and agency digitals.
@@ -322,10 +184,10 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
 
       {/* Nav */}
       <nav style={{marginTop:36, display:"flex", flexDirection:"column", gap:4}}>
-        {items.map((it, i) => {
+        {items.map((it) => {
           const active = current === it.id;
           return (
-            <button key={it.id}
+            <button key={it.id} className="rail-link"
               onClick={() => { onNav && onNav(it.id); setMobileOpen(false); }}
               style={{
                 display:"flex", alignItems:"center", gap:14,
@@ -338,9 +200,6 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
               onMouseEnter={(e) => e.currentTarget.style.opacity = 1}
               onMouseLeave={(e) => e.currentTarget.style.opacity = active ? 1 : .85}
             >
-              <span className="meta" style={{width:22, textAlign:"left", color:"var(--fg-faint)"}}>
-                {String(i+1).padStart(2,"0")}
-              </span>
               <span style={{
                 fontFamily:"var(--sans)", fontSize:18, fontWeight:500, letterSpacing:"-0.02em",
               }}>{it.label}</span>
@@ -358,9 +217,9 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
 
       <div style={{marginTop:"auto", display:"flex", flexDirection:"column", gap:18}}>
         {/* Status pill */}
-        <div className="meta" style={{display:"flex",alignItems:"center",gap:8,color:"var(--fg-soft)"}}>
-          <span className="dot blink" style={{width:7,height:7,borderRadius:999,background:"var(--film-olive)"}}/>
-          <span>Booking · Summer '26</span>
+        <div className="meta" style={{display:"flex",alignItems:"baseline",gap:8,color:"var(--fg-soft)"}}>
+          <span className="dot" style={{flex:"none",width:7,height:7,borderRadius:999,background:"var(--film-olive)"}}/>
+          <span>{STUDIO.status.map(l => <span key={l} style={{display:"block"}}>{l}</span>)}</span>
         </div>
         <a href="https://www.instagram.com/drewnerosph/" target="_blank" rel="noopener noreferrer"
           aria-label="Instagram, @drewnerosph" className="meta"
@@ -376,6 +235,20 @@ function Sidebar({ tweaks, setTweak, onNav, current, onOpenAdmin, slideIn = true
       </div>
     </aside>
     </>
+  );
+}
+
+// The edge of a roll of film down the outside of the rail. It winds on as the
+// page scrolls (CSS scroll timeline in index.html, still where unsupported).
+function FilmEdge({ fixed, ...rest }){
+  return (
+    <div className={fixed ? "film-edge film-fixed" : "film-edge"} aria-hidden="true" {...rest}>
+      <div className="film-roll">
+        {Array.from({ length: 72 }, (_, i) => (
+          <span key={i} className="film-frame"><i/><i/><i/><b>{(i >> 1) + 1}{i % 2 ? "A" : ""}</b></span>
+        ))}
+      </div>
+    </div>
   );
 }
 

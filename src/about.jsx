@@ -13,14 +13,11 @@ function About() {
             Neros<span style={{ opacity: .3, margin: "0 0.04em" }}>_</span>Studio<span style={{ opacity: .5 }}>.</span>
           </h2>
 
-          <p className="t-sub about-lead">
-            I photograph people in cities I don't live in.
+          <p className="t-body measure about-body">
+            Most of my work is somewhere else, so I travel. The first few frames are usually a person being photographed. I wait for the ones after that. Small crew, short days.
           </p>
           <p className="t-body measure about-body">
-            Most of my work is international, so I go where it is. On set I look for the version of a person that only shows up after the third frame. Small crew, short days.
-          </p>
-          <p className="t-body measure about-body">
-            I've modelled since 2015 and still do, represented in many countries through my mother agency, <a href="https://www.talentmanmodels.com/talent/drewneros" target="_blank" rel="noopener noreferrer" style={{ color: "var(--fg)", textDecoration: "underline", textUnderlineOffset: 3 }}>Talentman</a> (have a look at the list, it keeps growing). So I know what a booker wants to see before they ask.
+            I've been a model since 2015 and I still am, with agencies in a lot of countries through my mother agency, <a href="https://www.talentmanmodels.com/talent/drewneros" target="_blank" rel="noopener noreferrer" style={{ color: "var(--fg)", textDecoration: "underline", textUnderlineOffset: 3 }}>Talentman</a> (have a look at the list, it keeps growing). So I know what a booker looks for, and I shoot for that.
           </p>
 
           <div className="about-stats">
@@ -31,7 +28,6 @@ function About() {
         </div>
       </div>
 
-      <Marquee />
       <Services />
       <Faq />
     </section>
@@ -42,8 +38,9 @@ function PortraitSlot({ src }) {
   const stored = src || (() => { try { return localStorage.getItem("drew.portrait.dataurl"); } catch { return null; } })() || "images/portrait.webp";
   if (stored) {
     return (
-      <div style={{ position: "relative", aspectRatio: "4/5" }}>
-        <img src={stored} alt="Neros Studio, portrait" style={{
+      <div className="print" data-tilt style={{ position: "relative", aspectRatio: "4/5" }}>
+        <img src={stored} srcSet={stored === "images/portrait.webp" ? "images/sm/portrait.webp 720w, images/portrait.webp 1280w" : undefined}
+          sizes="(max-width: 760px) 100vw, 30vw" width="1280" height="1600" loading="lazy" decoding="async" alt="Drew Neros, portrait" style={{
           width: "100%", height: "100%", objectFit: "cover", display: "block"
         }} />
       </div>
@@ -68,23 +65,36 @@ function Stat({ n, label }) {
 function Marquee() {
   const items = [...new Set(window.CLIENTS)];
   const list = [...items, ...items];
+  const roll = React.useRef(null);
+  // Scroll faster and the names run faster, then settle back.
+  React.useEffect(() => {
+    const el = roll.current;
+    const anim = el && el.getAnimations && el.getAnimations()[0];
+    if (!anim || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let last = window.scrollY, rate = 1, raf = 0;
+    const tick = () => {
+      const v = Math.abs(window.scrollY - last); last = window.scrollY;
+      rate += (1 + Math.min(v / 6, 7) - rate) * .12;
+      anim.playbackRate = rate;
+      raf = v > 0 || rate > 1.02 ? requestAnimationFrame(tick) : 0;
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); cancelAnimationFrame(raf); };
+  }, []);
   return (
-    <div className="marquee-wrap" style={{
-      marginInline: "calc(-1 * var(--pad))",
-      paddingBlock: "var(--s-4)",
-      overflow: "hidden"
-    }}>
-      <div className="meta" style={{ paddingInline: "var(--pad)", marginBottom: 14, color: "var(--fg-faint)" }}>
+    <div className="marquee-wrap">
+      <div className="meta marquee-label">
         Selected clients & press
       </div>
-      <div style={{
+      <div ref={roll} className="marq-roll" style={{
         display: "flex", gap: 48, whiteSpace: "nowrap",
-        animation: "marq 50s linear infinite",
+        animation: "marq 75s linear infinite",
         width: "max-content"
       }}>
         {list.map((c, i) => (
-          <span key={i} aria-hidden={i >= items.length ? "true" : undefined} className="display" style={{
-            fontSize: "var(--t-sub)", letterSpacing: "-0.035em", color: "var(--fg)", fontWeight: 500,
+          <span key={i} aria-hidden={i >= items.length ? "true" : undefined} className="display marq-name" style={{
+            letterSpacing: "-0.035em", color: "var(--fg)", fontWeight: 500,
             fontStyle: i % 4 === 0 ? "italic" : "normal",
             opacity: .88
           }}>{c}<span style={{ margin: "0 24px", color: "var(--fg-faint)" }}>·</span></span>
@@ -104,9 +114,7 @@ function Services() {
           <ServiceRow key={s.id} idx={i + 1} {...s} />
         ))}
       </div>
-      <a href="#contact" className="meta" style={{ display: "inline-flex", marginTop: "var(--s-3)", color: "var(--fg-soft)" }}>
-        Tell me about your project →
-      </a>
+      <Btn href="#contact" className="cat-all">Tell me about your project</Btn>
     </div>
   );
 }

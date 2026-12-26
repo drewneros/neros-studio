@@ -1,10 +1,20 @@
+/* Fonts live here, not at Google: no extra server to wait for. Cut down to the
+   letters and weights the site uses. The "x" versions are the system fonts
+   stretched to the same width, so nothing jumps when the real ones arrive. */
+@font-face{font-family:"DM Sans";font-weight:400 600;font-display:swap;src:url(/fonts/dm-sans.woff2) format("woff2")}
+@font-face{font-family:"EB Garamond";font-weight:400 600;font-display:swap;src:url(/fonts/eb-garamond.woff2) format("woff2")}
+@font-face{font-family:"EB Garamond";font-style:italic;font-weight:400 500;font-display:swap;src:url(/fonts/eb-garamond-italic.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-weight:400 500;font-display:swap;src:url(/fonts/geist-mono.woff2) format("woff2")}
+@font-face{font-family:"DM Sans x";src:local("Arial");size-adjust:102.9%;ascent-override:96.4%;descent-override:30.1%;line-gap-override:0%}
+@font-face{font-family:"EB Garamond x";src:local("Times New Roman");size-adjust:95.1%;ascent-override:105.9%;descent-override:31.3%;line-gap-override:0%}
+@font-face{font-family:"EB Garamond x";font-style:italic;src:local("Times New Roman Italic"),local("Times New Roman");size-adjust:90.6%;ascent-override:111.1%;descent-override:32.9%;line-gap-override:0%}
 /* Article pages. Same tokens as index.html (light theme only, like the main site). */
 :root{
   --bg:#F5F2EB; --fg:#111110; --fg-soft:#6B6863; --fg-faint:#ADADAD;
   --line:rgba(17,17,16,.07); --line-strong:rgba(17,17,16,.16);
   --film-red:oklch(0.58 0.10 28); --frame-base:#e9e5dd;
-  --serif:"EB Garamond", Iowan Old Style, Georgia, serif;
-  --sans:"DM Sans", Helvetica, Arial, sans-serif;
+  --serif:"EB Garamond", "EB Garamond x", Iowan Old Style, Georgia, serif;
+  --sans:"DM Sans", "DM Sans x", Helvetica, Arial, sans-serif;
   --mono:"Geist Mono", ui-monospace, Menlo, monospace;
   --t-title:clamp(38px,5.2vw,64px); --t-sub:clamp(24px,2.6vw,32px);
   --t-lead:18px; --t-body:16px; --t-fine:11px;
@@ -13,7 +23,9 @@
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:var(--t-body);line-height:1.65;letter-spacing:-0.005em}
+html{background:var(--bg)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url(/paper.webp) 0 0/320px}
+body{margin:0;color:var(--fg);font-family:var(--sans);font-size:var(--t-body);line-height:1.65;letter-spacing:-0.005em}
 a{color:inherit}
 img{max-width:100%;display:block}
 .meta{font-family:var(--mono);font-size:var(--t-fine);letter-spacing:.06em;text-transform:uppercase;color:var(--fg-soft)}
@@ -43,8 +55,6 @@ td:first-child{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-
 .guide-box img{aspect-ratio:1/1;object-fit:cover;width:100%;height:auto;background:var(--frame-base)}
 .guide-box h3{margin:6px 0}
 .guide-box p{margin:0 0 var(--s-2)}
-.cta{display:inline-flex;align-items:center;gap:12px;height:44px;padding:0 22px;border-radius:999px;background:var(--fg);color:var(--bg);font-weight:500;transition:gap .3s ease}
-.guide-box:hover .cta{gap:18px}
 
 .more{max-width:calc(var(--measure) + 2*var(--pad));margin:0 auto;padding:0 var(--pad) var(--s-6)}
 .more a{display:block;padding:var(--s-2) 0;border-top:1px solid var(--line);font-family:var(--serif);font-size:22px;text-decoration:none}

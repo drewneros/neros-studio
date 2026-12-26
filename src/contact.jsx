@@ -32,39 +32,28 @@ function Contact(){
       <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:48, alignItems:"start"}} className="grid-2col">
         <div>
           <h2 className="display t-title" style={{margin:"0 0 var(--s-4)"}}>
-            Let's make something<br/><span className="italic" style={{opacity:.7, fontWeight:400}}>worth looking at.</span>
+            Where are we shooting?
           </h2>
 
           <div style={{display:"flex", flexDirection:"column", gap:0}}>
             <ContactLine label="EMAIL" value="drew@nerosstudio.com" href="mailto:drew@nerosstudio.com"/>
             <ContactLine label="INSTAGRAM" value="@drewnerosph" href="https://www.instagram.com/drewnerosph/"/>
             <ContactLine label="BEHANCE" value="DrewNeros" href="https://www.behance.net/DrewNeros"/>
-            <ContactLine label="REPRESENTATION" value="Open · direct only"/>
+            <ContactLine label="REPRESENTATION" value="Open, direct only"/>
           </div>
         </div>
 
         <form onSubmit={submit} style={{display:"flex", flexDirection:"column", gap:18}}>
           <Field label="Your name" value={name} onChange={setName}/>
           <Field label="Email" value={email} onChange={setEmail} type="email"/>
-          <Field label="Project type" value={project} onChange={setProject} placeholder="Editorial · Campaign · Portrait · Agency / Model Development · Other"/>
+          <Field label="Project type" value={project} onChange={setProject} placeholder="Editorial, campaign, portrait, digitals"/>
           <Field label="Tell me about the project" value={message} onChange={setMessage} textarea/>
 
           <div style={{display:"flex", gap:12, alignItems:"center", flexWrap:"wrap", marginTop:8}}>
-            <button type="submit" disabled={!valid || sent} style={{
-              alignSelf:"flex-start",
-              display:"inline-flex", alignItems:"center", gap:12,
-              height:48, padding:"0 24px", borderRadius:999,
-              background: sent ? "var(--film-olive)" : (valid ? "var(--fg)" : "color-mix(in oklch, var(--fg) 8%, transparent)"),
-              color: sent || valid ? "var(--bg)" : "var(--fg-soft)",
-              fontFamily:"var(--sans)", fontSize:"var(--t-body)", letterSpacing:".01em", fontWeight:500,
-              transition:"all .3s ease",
-              cursor: valid && !sent ? "pointer" : "default",
-            }}>
-              {sent ? <>Opening your email app</> : <>Send message</>}
-            </button>
+            <Btn type="submit" solid disabled={!valid || sent}>{sent ? "Opening your email app" : "Send message"}</Btn>
             <a href="https://tally.so/r/BzD4YK" target="_blank" rel="noopener noreferrer"
               className="meta" style={{color:"var(--fg-soft)", display:"inline-flex", alignItems:"center", gap:6}}>
-              Or use booking form
+              Or use the booking form
             </a>
           </div>
         </form>
@@ -97,7 +86,7 @@ function Field({label, value, onChange, textarea, type="text", placeholder}){
       display:"flex", flexDirection:"column", gap:8,
       padding:"14px 16px",
       background:"color-mix(in oklch, var(--fg) 3%, transparent)",
-      borderRadius:8,
+      borderRadius:15,
       cursor:"text",
       transition:"background .25s",
       ...(focus ? {background:"color-mix(in oklch, var(--fg) 6%, transparent)"} : {}),
@@ -136,6 +125,8 @@ function Field({label, value, onChange, textarea, type="text", placeholder}){
 function Footer(){
   const scrollTo = (id) => {
     const el = document.getElementById(id);
+    // Category pages do not have the home sections.
+    if(!el || (window.__PAGE__ && id === "work")){ window.location.href = "/#" + id; return; }
     if(el){ const y = el.getBoundingClientRect().top + window.scrollY - 24; window.scrollTo({top:y, behavior:"smooth"}); }
   };
 
@@ -196,11 +187,7 @@ function Footer(){
       </div>
 
       <div>
-        <div className="meta" style={{color:"var(--fg-faint)", marginBottom:10}}>Colophon</div>
-        <div className="t-body">
-          Built by Neros Studio · 2026.<br/>
-          © All images reserved.
-        </div>
+        <div className="t-body">© 2026 Drew Neros. Please don't use the photos without asking.</div>
       </div>
     </div>
   );

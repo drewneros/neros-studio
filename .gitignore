@@ -2,6 +2,13 @@ src/admin.jsx
 console.html
 .claude/
 
+# Private notes. GitHub Pages serves every tracked file in this repo, so these
+# stay on the Mac only.
+OWNER_NOTES.md
+chats/
+AUDIT-*.md
+alt-text-map.json
+
 # Full-resolution originals (195MB). Kept locally; also recoverable from
 # git history at b0c4ffd. Never ship these.
 images-full/

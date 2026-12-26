@@ -2,7 +2,7 @@
 
 const GUIDES_BUNDLE = {
   name: "Model Starter Pack",
-  line: "All three guides in one place. Read the Digitals Guide first, send with No Reply, walk in with the Casting Kit.",
+  line: "What to shoot, what to send, and what to do when the door opens.",
   price: "$24",
   was: "$30",
   img: "images/guides/starter-pack.webp",
@@ -13,7 +13,7 @@ const GUIDES = [
   {
     id: "digitals",
     name: "Model Digitals Guide",
-    line: "Shoot clean, agency-ready digitals at home with window light.",
+    line: "How to shoot digitals at home that don't get skipped in the first few seconds.",
     pages: 13, price: "$9",
     img: "images/guides/digitals-guide.webp",
     href: "https://drewneros.gumroad.com/l/Model_Digitals_Guide",
@@ -21,7 +21,7 @@ const GUIDES = [
   {
     id: "no-reply",
     name: "No Reply",
-    line: "Why agencies go silent, a 12-point scorecard, and three emails ready to send.",
+    line: "Grade your own photos before an agency does. The three emails are already written.",
     pages: 10, price: "$12",
     img: "images/guides/no-reply.webp",
     href: "https://drewneros.gumroad.com/l/no-reply",
@@ -29,18 +29,32 @@ const GUIDES = [
   {
     id: "casting",
     name: "Casting Survival Kit",
-    line: "What happens on the other side of the table, and why someone else gets picked.",
+    line: "What the other side of the table is looking at, and why someone else gets picked.",
     pages: 12, price: "$9",
     img: "images/guides/casting-kit.webp",
     href: "https://drewneros.gumroad.com/l/Casting_kit",
   },
 ];
 
+// Teasers. The hook sells the question, the article raises it, the PDF answers
+// it. Never put the answer in either. `title` stays as the searched phrase.
 const GUIDE_READS = [
-  { href: "/model-digitals-at-home/", title: "How to take model digitals at home" },
-  { href: "/how-long-do-modeling-agencies-take-to-respond/", title: "How long do modeling agencies take to respond?" },
-  { href: "/what-to-wear-to-a-model-casting/", title: "What to wear to a model casting" },
+  { href: "/model-digitals-at-home/", hook: "Your phone is changing your face.", title: "How to take model digitals at home" },
+  { href: "/how-long-do-modeling-agencies-take-to-respond/", hook: "An agent checks four things. Your face isn't first.", title: "How long do modeling agencies take to respond?" },
+  { href: "/what-to-wear-to-a-model-casting/", hook: "Twenty called. Three kept.", title: "What to wear to a model casting" },
 ];
+
+// The buy button. The link around it carries data-buy, and buy.js plays the fold
+// and opens Gumroad. The same markup sits in the three article pages.
+function BuyBtn({ children }) {
+  return (
+    <span className="fs">
+      <span className="fs-bg" />
+      <svg className="fs-plane" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12 Q2 11 4 10.4 L26 3.8 Q29 3 28 6 L21 28 Q20.4 30 19.3 28 L14 18 Q13.8 17.5 13.2 17.2 Z"/><path d="M14 18 L27.5 4.5"/><path d="M14 18 L14 18 L14 18"/></svg>
+      <span className="fs-label">{children}</span>
+    </span>
+  );
+}
 
 function Guides() {
   const b = GUIDES_BUNDLE;
@@ -49,13 +63,13 @@ function Guides() {
       <div className="guides-head">
         <h2 className="display t-title" style={{ margin: 0 }}>
           Guides for models.<br />
-          <span className="italic" style={{ opacity: .7, fontWeight: 400 }}>From behind the camera.</span>
+          <span className="italic">I still am one.</span>
         </h2>
         <span className="meta guides-count">PDF · Instant download</span>
       </div>
 
-      <a href={b.href} target="_blank" rel="noopener noreferrer" className="guide-bundle grid-2col">
-        <div className="guide-img">
+      <a href={b.href} target="_blank" rel="noopener noreferrer" data-buy className="guide-bundle grid-2col">
+        <div className="guide-img print" data-tilt>
           <img src={b.img} alt="Model Starter Pack cover" loading="lazy" decoding="async" width="900" height="900" />
         </div>
         <div className="guide-bundle-body">
@@ -66,7 +80,7 @@ function Guides() {
             <span className="display t-sub" style={{ fontWeight: 500 }}>{b.price}</span>
             <span className="meta" style={{ color: "var(--fg-faint)" }}><s>{b.was}</s> separately</span>
           </div>
-          <span className="guide-cta">Get the pack <span aria-hidden="true">→</span></span>
+          <BuyBtn>Get the pack</BuyBtn>
         </div>
       </a>
 
@@ -75,11 +89,16 @@ function Guides() {
       </div>
 
       <div className="guides-reads">
-        <span className="meta" style={{ color: "var(--fg-faint)" }}>Free to read</span>
+        <h3 className="display t-title guides-reads-head">
+          Agencies stay quiet.<br />I don't.
+        </h3>
         {GUIDE_READS.map(r => (
           <a key={r.href} href={r.href} className="service-row guide-read">
-            <span className="display t-sub service-name">{r.title}</span>
-            <span className="meta service-row-desc" style={{ justifySelf: "end" }}>Read <span aria-hidden="true">→</span></span>
+            <span>
+              <span className="display t-sub service-name guide-read-hook">{r.hook}</span>
+              <span className="t-body guide-read-title">{r.title}</span>
+            </span>
+            <span className="meta guide-read-go">Read the start <span aria-hidden="true">→</span></span>
           </a>
         ))}
       </div>
@@ -89,8 +108,8 @@ function Guides() {
 
 function GuideCard({ name, line, pages, price, img, href }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="guide-card">
-      <div className="guide-img">
+    <a href={href} target="_blank" rel="noopener noreferrer" data-buy className="guide-card">
+      <div className="guide-img print" data-tilt>
         <img src={img} alt={`${name} cover`} loading="lazy" decoding="async" width="900" height="900" />
       </div>
       <div className="guide-card-meta meta">
@@ -99,7 +118,7 @@ function GuideCard({ name, line, pages, price, img, href }) {
       </div>
       <h3 className="display t-sub guide-name" style={{ margin: "var(--s-1) 0 var(--s-1)" }}>{name}</h3>
       <p className="t-body" style={{ color: "var(--fg-soft)", margin: "0 0 var(--s-2)" }}>{line}</p>
-      <span className="meta guide-link">Get the guide <span aria-hidden="true">→</span></span>
+      <BuyBtn>Get the guide</BuyBtn>
     </a>
   );
 }

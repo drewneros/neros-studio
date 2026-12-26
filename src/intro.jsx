@@ -1,39 +1,39 @@
 // Cinematic intro / loading sequence.
 //
 // Timeline:
-//   0.0s  black
-//   0.2s  full-screen image fades in
-//   0.9s  "Look closer." text rises in — perfectly centered, no sidebar
-//   2.4s  "Scroll to enter" hint appears
-//   user  scroll / click → overlay slides up, site is revealed
+//   0.0s  the photo, straight from the HTML
+//   0.2s  "Look closer." rises in, centered, no sidebar
+//   1.0s  "Scroll to enter" hint, and scroll / click fades to the site
 
 const { useState: _is, useEffect: _ie, useRef: _ir } = React;
 
-function Intro({ tweaks, onDone }){
-  // phase: "blank" → "image" → "text" → "ready" → "exit"
-  const [phase, setPhase] = _is("blank");
+const INTRO_FOCUS = [
+  [28, 59, 45, 30],  // shoulder
+  [17, 36, 24, 22],  // wrist
+  [71, 8, 29, 44],   // hair
+  [51, 2, 27, 16],   // fingers
+  [36, 14, 32, 26],  // hand
+  [67, 41, 19, 9],   // ear
+];
 
-  // The cover fades in only once the file is downloaded and decoded. Starting
-  // the fade on a timer meant it ran against an image that had not arrived
-  // yet, so it popped in at the end instead of fading. A 3s cap keeps a slow
-  // connection from holding the intro on black.
+function Intro({ tweaks, onDone }){
+  // phase: "image" → "text" → "ready" → "exit"
+  const [phase, setPhase] = _is("image");
+  const box = _ir(null);
+
+  // The photo is already on screen: index.html draws it (.boot) before this
+  // script arrives. Once ours is decoded on top of it, the first one goes.
   _ie(() => {
-    const ts = [];
-    let started = false, gone = false;
-    const go = () => {
-      if (started || gone) return;
-      started = true;
-      ts.push(
-        setTimeout(() => setPhase("image"),  80),
-        setTimeout(() => setPhase("text"),  1500),
-        setTimeout(() => setPhase("ready"), 2700),
-      );
-    };
-    const im = new Image();
-    im.src = "images/hero_bw.webp";
-    (im.decode ? im.decode() : Promise.reject()).then(go, go);
-    ts.push(setTimeout(go, 3000));
-    return () => { gone = true; ts.forEach(clearTimeout); };
+    const boot = document.querySelector(".boot");
+    const done = () => boot && boot.remove();
+    const im = box.current.querySelector("img");
+    (im.decode ? im.decode() : Promise.resolve()).then(done, done);
+    const ts = [
+      setTimeout(done, 3000),
+      setTimeout(() => setPhase("text"), 150),
+      setTimeout(() => setPhase("ready"), 1000),
+    ];
+    return () => ts.forEach(clearTimeout);
   }, []);
 
   const doExit = _ir(null);
@@ -66,6 +66,7 @@ function Intro({ tweaks, onDone }){
 
   return (
     <div
+      ref={box}
       onClick={() => doExit.current && doExit.current()}
       style={{
         position:"fixed", inset:0, zIndex:500,
@@ -84,30 +85,21 @@ function Intro({ tweaks, onDone }){
         cursor: phase === "ready" ? "n-resize" : "default",
       }}
     >
-      {/* Full-screen image */}
-      <div style={{
-        position:"absolute", inset:0,
-        opacity: phase === "blank" ? 0 : 1,
-        transition:"opacity 1.8s ease",
-      }}>
-        <div style={{
-          position:"absolute", inset:0,
-          backgroundImage:"url('images/hero_bw.webp')",
-          backgroundSize:"cover",
-          backgroundPosition:"center center",
-          backgroundRepeat:"no-repeat",
-        }}/>
-        <div style={{
-          position:"absolute", inset:0, pointerEvents:"none",
-          background:"radial-gradient(120% 80% at 50% 60%, transparent 0%, rgba(0,0,0,.6) 100%)",
-        }}/>
+      {/* The photo and its focus boxes share one shape, so the boxes stay on the
+          hand, the ear and the shoulder at any screen size. */}
+      <div className="intro-stage">
+        <picture>
+          <source media="(max-width:760px)" srcSet="images/sm/hero_bw.webp"/>
+          <img src="images/hero_bw.webp" width="1067" height="1600" alt="" decoding="sync"/>
+        </picture>
+        <FocusBoxes at={INTRO_FOCUS}/>
       </div>
+      <div className="intro-shade"/>
 
       {/* Film strip top */}
       <div style={{
         position:"absolute", top:0, left:0, right:0, height:44, background:"#000",
-        opacity: phase === "blank" ? 0 : 1, transition:"opacity 1.2s ease",
-        display:"flex", alignItems:"center",
+                display:"flex", alignItems:"center",
       }}>
         <div className="meta" style={{
           width:"100%", padding:"0 36px",
@@ -115,19 +107,15 @@ function Intro({ tweaks, onDone }){
           color:"rgba(255,255,255,.5)",
           opacity: textVis ? 1 : 0, transition:"opacity .8s ease",
         }}>
-          <span>NEROS STUDIO</span>
-          <span className="intro-exif" style={{display:"flex",gap:18}}>
-            <span>F 1.4</span><span>1/200s</span><span>ISO 400</span><span>35mm</span>
-          </span>
-          <span>EST. 2021</span>
+          <span data-crosshair-target>NEROS STUDIO</span>
+          <span data-crosshair-target>EST. 2021</span>
         </div>
       </div>
 
       {/* Film strip bottom */}
       <div style={{
         position:"absolute", bottom:0, left:0, right:0, height:44, background:"#000",
-        opacity: phase === "blank" ? 0 : 1, transition:"opacity 1.2s ease",
-        display:"flex", alignItems:"center",
+                display:"flex", alignItems:"center",
       }}>
         <div className="meta" style={{
           width:"100%", padding:"0 36px",
@@ -135,8 +123,8 @@ function Intro({ tweaks, onDone }){
           color:"rgba(255,255,255,.5)",
           opacity: textVis ? 1 : 0, transition:"opacity .8s ease",
         }}>
-          <span>Photographer / Retoucher</span>
-          <span>Portfolio 2026</span>
+          <span data-crosshair-target>Photographer / Retoucher</span>
+          <span data-crosshair-target>Portfolio 2026</span>
         </div>
       </div>
 
@@ -146,7 +134,8 @@ function Intro({ tweaks, onDone }){
         display:"flex", alignItems:"center", justifyContent:"center",
         pointerEvents:"none",
       }}>
-        <div role="presentation" className="display italic" style={{
+        <div role="presentation" data-crosshair-target className="display italic" style={{
+          pointerEvents:"auto",
           margin:0,
           fontSize:"clamp(40px, 12vw, 216px)",
           color:"#F4F1EA",
@@ -163,6 +152,8 @@ function Intro({ tweaks, onDone }){
           Look closer<span style={{fontStyle:"normal"}}>.</span>
         </div>
       </div>
+
+      <Viewfinder within={box}/>
 
       {/* Scroll hint */}
       <div style={{

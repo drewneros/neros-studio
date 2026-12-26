@@ -1,0 +1,11 @@
+/* Buy button: Fold Send (React Bits, notice in buy.js) with Drew's settings:
+   166 x 50, radius 15, #242426 on #fafafa. Grows for longer labels. */
+.fs{position:relative;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:166px;height:50px;padding:0 20px;color:#fafafa;font-family:var(--sans);font-size:14.75px;font-weight:500;line-height:1;letter-spacing:-.02em;white-space:nowrap;user-select:none;isolation:isolate;transition:scale .25s cubic-bezier(.22,1,.36,1)}
+.fs-bg{position:absolute;z-index:-1;height:100%;width:100%;border-radius:15px;background:#242426;box-shadow:0 1px 2px #0000000a,0 0 0 1px #0000000e}
+.fs-plane{position:relative;flex:none;width:23px;height:23px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round;transition:translate .35s cubic-bezier(.22,1,.36,1)}
+.fs-plane path:nth-child(3){fill:currentColor;fill-opacity:.29;stroke-width:1.45;opacity:0}
+.fs-label{overflow:hidden;padding-left:9px;line-height:1.4}
+.fs-done{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:9px}
+.fs-done svg{width:23px;height:23px;fill:none;stroke:#8cd8b6;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:hover){a:hover .fs-plane{translate:2px -2px}}
+a:active .fs{scale:.965}

@@ -299,10 +299,9 @@ function useScrollPresence(ref){
 // A photograph arrives the way a print comes up: the baked-in 20px lqip paints
 // instantly as a blurred colour field, the full file lands on top and the blur
 // resolves away. The slot is never an empty black box.
-function ShotImage({ file, shot, src, style={}, className="", minimal=false, hoverable=false, alt, accent, fit="cover", eager=false }){
+function ShotImage({ file, shot, src, style={}, className="", minimal=false, hoverable=false, alt, accent, fit="cover", eager=false, sizes="(max-width: 700px) 50vw, (max-width: 1200px) 33vw, 22vw" }){
   const _shot = (file && file.shot) || shot;
   const _src  = src || (file && file.previewUrl) || (_shot && getShotPreviewUrl(_shot));
-  const _lqip = (_shot && _shot.lqip) || (file && file.lqip);
   const aw = (_shot && _shot.aw) || 4;
   const ah = (_shot && _shot.ah) || 5;
   const [loaded, setLoaded] = useState(false);
@@ -315,6 +314,7 @@ function ShotImage({ file, shot, src, style={}, className="", minimal=false, hov
   // screen. Native loading="lazy" let the browser pull 70+ photos (8 MB)
   // behind the intro before anyone had scrolled.
   const [near, setNear] = useState(eager);
+  const _lqip = near && ((_shot && _shot.lqip) || (file && file.lqip));
   useEffect(() => {
     if(near) return;
     const el = boxRef.current;
@@ -352,10 +352,11 @@ function ShotImage({ file, shot, src, style={}, className="", minimal=false, hov
         ref={imgRef}
         src={near ? _src : undefined}
         srcSet={near ? _srcset : undefined}
-        sizes="(max-width: 900px) 50vw, 33vw"
+        sizes={sizes}
+        width={aw} height={ah}
         alt={alt || window.shotAlt(_shot)}
         decoding="async"
-        fetchpriority={eager ? "high" : "auto"}
+        fetchpriority={eager && window.__PAGE__ ? "high" : "auto"}
         onLoad={() => setLoaded(true)}
         onError={() => setLoaded(true)}
       />
@@ -364,4 +365,57 @@ function ShotImage({ file, shot, src, style={}, className="", minimal=false, hov
   );
 }
 
-Object.assign(window, { Placeholder, useReveal, CropMarks, ShotImage, getShotPreviewUrl, useScrollPresence });
+// The one button on the site: React Bits' Specular Button with the settings Drew
+// exported. `solid` is that exact look on dark. On paper white light would not
+// show, so the quiet version swaps the colours for ink and amber.
+const SPECULAR = {
+  size: "md", radius: 15, tint: "#ffffff", tintOpacity: 0.06, textColor: "#f5f5f5",
+  lineColor: "#ffffff", baseColor: "#525252", intensity: 0.85, idleIntensity: 0.2,
+  shineSize: 17, shineFade: 27, thickness: 1.3, glow: 0.5, followMouse: true, proximity: 280,
+};
+const SPECULAR_PAPER = { ...SPECULAR, tintOpacity: 0.38, textColor: "var(--fg)", lineColor: "#c4581a", baseColor: "#b5a78f", idleIntensity: 0.35 };
+function Btn({ children, back, solid, className = "", ...rest }){
+  const arrow = <span className="nb-a" aria-hidden="true">{back ? "←" : "→"}</span>;
+  return (
+    <SpecularButton {...(solid ? SPECULAR : SPECULAR_PAPER)} className={`nb${solid ? " nb-solid" : ""}${back ? " nb-back" : ""} ${className}`} {...rest}>
+      {back && arrow}<span>{children}</span>{!back && arrow}
+    </SpecularButton>
+  );
+}
+
+// React Bits' Crosshair, also with Drew's settings. Used in two places only: the
+// opening screen and the wide photo mid-page. Needs a mouse, so phones skip it.
+function Viewfinder({ within }){
+  const [on] = useState(() => window.matchMedia("(hover:hover) and (pointer:fine)").matches);
+  return on ? <Crosshair containerRef={within} color="#ffffff" targetEffect="lock" thickness={1} opacity={0.75}
+    smoothing={0.5} showCoordinates lineStyle="dotted" fade={0.1} hideCursor/> : null;
+}
+
+// Pointer play for anything marked data-tilt: a print tips a few degrees
+// toward the cursor and light runs across it. Mouse only, never on touch, never
+// with reduced motion. The idea is from React Bits' Tilted Card, the code is ours.
+function usePointerPlay(){
+  useEffect(() => {
+    if(!window.matchMedia("(hover:hover) and (prefers-reduced-motion: no-preference)").matches) return;
+    let el = null, raf = 0, ev = null;
+    const clear = () => { if(el){ el.style.removeProperty("--rx"); el.style.removeProperty("--ry"); el = null; } };
+    const run = () => {
+      raf = 0;
+      const next = ev.target.closest && ev.target.closest("[data-tilt]");
+      if(next !== el){ clear(); el = next; }
+      if(!el) return;
+      const r = el.getBoundingClientRect();
+      const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+      el.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+      el.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+      el.style.setProperty("--rx", ((.5 - y) * 7).toFixed(2) + "deg");
+      el.style.setProperty("--ry", ((x - .5) * 7).toFixed(2) + "deg");
+    };
+    const move = (e) => { ev = e; if(!raf) raf = requestAnimationFrame(run); };
+    window.addEventListener("pointermove", move, { passive: true });
+    document.documentElement.addEventListener("pointerleave", clear);
+    return () => { window.removeEventListener("pointermove", move); document.documentElement.removeEventListener("pointerleave", clear); cancelAnimationFrame(raf); };
+  }, []);
+}
+
+Object.assign(window, { Btn, Viewfinder, usePointerPlay, Placeholder, useReveal, CropMarks, ShotImage, getShotPreviewUrl, useScrollPresence });
