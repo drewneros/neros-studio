@@ -66,6 +66,23 @@ function Marquee() {
   const items = [...new Set(window.CLIENTS)];
   const list = [...items, ...items];
   const roll = React.useRef(null);
+  // Letters carry their own empty space (an italic L more than an S). Take it
+  // away at both ends of a name, so every dot sits exactly in the middle.
+  const [edge, setEdge] = React.useState({});
+  React.useEffect(() => {
+    const els = [...roll.current.children].slice(0, items.length);
+    const measure = () => {
+      const pen = document.createElement("canvas").getContext("2d"), next = {};
+      els.forEach((el, i) => {
+        const cs = getComputedStyle(el), name = items[i];
+        pen.font = `${cs.fontStyle} ${cs.fontWeight} 100px ${cs.fontFamily}`;
+        const a = pen.measureText(name[0]), z = pen.measureText(name.at(-1));
+        next[name] = [a.actualBoundingBoxLeft / 100, (z.actualBoundingBoxRight - z.width) / 100];
+      });
+      setEdge(next);
+    };
+    document.fonts ? document.fonts.ready.then(measure) : measure();
+  }, []);
   // Scroll faster and the names run faster, then settle back.
   React.useEffect(() => {
     const el = roll.current;
@@ -88,16 +105,16 @@ function Marquee() {
         Selected clients & press
       </div>
       <div ref={roll} className="marq-roll" style={{
-        display: "flex", gap: 48, whiteSpace: "nowrap",
+        display: "flex", whiteSpace: "nowrap",
         animation: "marq 75s linear infinite",
         width: "max-content"
       }}>
         {list.map((c, i) => (
           <span key={i} aria-hidden={i >= items.length ? "true" : undefined} className="display marq-name" style={{
-            letterSpacing: "-0.035em", color: "var(--fg)", fontWeight: 500,
-            fontStyle: i % 4 === 0 ? "italic" : "normal",
-            opacity: .88
-          }}>{c}<span style={{ margin: "0 24px", color: "var(--fg-faint)" }}>·</span></span>
+            display: "flex", alignItems: "center", letterSpacing: "-0.035em", color: "var(--fg)", fontWeight: 500,
+            fontStyle: (i % items.length) % 4 === 0 ? "italic" : "normal",
+            opacity: .88, marginLeft: (edge[c] ? edge[c][0] : 0) + "em"
+          }}>{c}<i className="marq-dot" style={{ "--edge": (edge[c] ? edge[c][1] : 0) + "em" }}/></span>
         ))}
       </div>
       <style>{`@keyframes marq{from{transform:translateX(0)}to{transform:translateX(-50%)}}`}</style>

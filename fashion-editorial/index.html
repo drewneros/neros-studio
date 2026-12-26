@@ -290,6 +290,9 @@
   @media (max-width:760px){.full-frame{height:78vh}.full-line{top:var(--s-4)}}
   .marq-name{font-size:var(--t-press)}
   .marquee-wrap{overflow:hidden;padding-block:var(--s-5) var(--s-3)}
+  /* Same space on both sides of every dot. The .035em gives back the tight
+     tracking that otherwise eats into the gap after the last letter. */
+  .marq-dot{flex:none;width:5px;height:5px;border-radius:50%;background:var(--fg-faint);margin:.18em 40px 0 calc(40px + .035em + var(--edge,0em))}
   .marquee-label{padding-inline:var(--pad);margin-bottom:14px}
 
   /* Custom selection */
@@ -586,6 +589,17 @@
   ::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:8px}
   ::-webkit-scrollbar-track{background:transparent}
 
+  /* Open photo: one row that snaps from photo to photo */
+  .lightbox-row{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}
+  .lightbox-row::-webkit-scrollbar{display:none}
+  .lightbox-slide{flex:0 0 100%;box-sizing:border-box;height:100%;padding:32px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;scroll-snap-stop:always;cursor:zoom-out}
+  .lightbox-arrow{display:none;position:absolute;top:50%;translate:0 -50%;padding:32px 24px;font:400 24px/1 var(--sans);color:rgba(255,255,255,.6);transition:color .2s}
+  .lightbox-arrow:hover, .lightbox-arrow:focus-visible{color:#fff}
+  @media (hover:hover){
+    .lightbox-arrow{display:block}
+    .lightbox-slide{padding-inline:80px}
+  }
+
   /* ---------- Responsive ----------
      --rail-w / --pad are fluid clamps on :root. Only two hard overrides:
      a slightly tighter rail on laptop widths, and the drawer at <=860. */
@@ -720,7 +734,7 @@
 <!-- Precompiled app (npm run build). React is inside; no Babel in the browser. -->
 <script src="/buy.js" defer></script>
 <script>window.__PAGE__="fashion-editorial"</script>
-<script defer src="dist/app.js?v=a504cb8c" onerror="document.documentElement.className=''"></script>
+<script defer src="dist/app.js?v=cd2a0dcb" onerror="document.documentElement.className=''"></script>
 
 </body>
 </html>

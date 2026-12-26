@@ -55,7 +55,7 @@ function CategoryGalleries({ tweaks }){
       {populated.map((cat, idx) => (
         <CategoryBlock key={cat.id} cat={cat} idx={idx} density={tweaks.galleryDensity} onOpen={setOpenShot}/>
       ))}
-      {openShot && <Lightbox shot={openShot} onClose={() => setOpenShot(null)}/>}
+      {openShot && <Lightbox {...openShot} onClose={() => setOpenShot(null)}/>}
     </div>
   );
 }
@@ -112,7 +112,7 @@ function ShotGrid({ shots, density, eager, drift, onOpen }){
   }, [cols, shots.length]);
 
   const tile = (s, i, sizes) => (
-    <button key={s.id} className="tile" data-tilt onClick={() => onOpen(s)} style={{"--tw": [-1.7, 1.3, 2, -1.1, 1.6][i % 5]}}>
+    <button key={s.id} className="tile" data-tilt onClick={() => onOpen({ shots, start: shots.indexOf(s) })} style={{"--tw": [-1.7, 1.3, 2, -1.1, 1.6][i % 5]}}>
       <ShotImage file={s.previewUrl ? s : null} shot={s} eager={eager && i < 3} sizes={sizes} />
     </button>
   );
@@ -184,7 +184,7 @@ function CategoryPage({ cat, tweaks }){
       )}
       <ShotGrid key={city || "all"} shots={shots} density={tweaks.galleryDensity} eager onOpen={setOpenShot}/>
       <Btn href="/#work" back className="cat-all">Back to all work</Btn>
-      {openShot && <Lightbox shot={openShot} onClose={() => setOpenShot(null)}/>}
+      {openShot && <Lightbox {...openShot} onClose={() => setOpenShot(null)}/>}
     </section>
   );
 }
@@ -231,9 +231,23 @@ function Masonry({cols=3, gap=16, ratios=[], children}){
   );
 }
 
-function Lightbox({shot, onClose}){
+// Every photo of the group sits side by side in one snapping row: swipe on a
+// phone, arrows or arrow keys on a computer. Only the open photo and its two
+// neighbours are loaded.
+function Lightbox({shots, start, onClose}){
+  const row = React.useRef(null);
+  const [cur, setCur] = _gus(start);
+  const shot = shots[cur];
+  const go = (d) => {
+    const el = row.current, calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: (Math.round(el.scrollLeft / el.clientWidth) + d) * el.clientWidth, behavior: calm ? "auto" : "smooth" });
+  };
+  React.useLayoutEffect(() => { row.current.scrollLeft = start * row.current.clientWidth; }, []);
   React.useEffect(() => {
-    const onKey = (e) => { if(e.key === "Escape") onClose(); };
+    const onKey = (e) => {
+      if(e.key === "Escape") onClose();
+      if(e.key === "ArrowRight" || e.key === "ArrowLeft"){ e.preventDefault(); go(e.key === "ArrowRight" ? 1 : -1); }
+    };
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     document.documentElement.classList.add("viewing");
@@ -242,27 +256,32 @@ function Lightbox({shot, onClose}){
   // Sits on <body>: <main> slides sideways when the menu goes, and a moved
   // parent would drag a fixed child along with it.
   return ReactDOM.createPortal(
-    <div style={{
+    <div role="dialog" aria-modal="true" aria-label="Photos" style={{
       position:"fixed", inset:0, zIndex:200,
       background:"rgba(8,8,7,.94)", color:"#F4F1EA",
-      display:"grid", gridTemplateColumns:"1fr 340px", gap:0,
+      display:"grid", gridTemplateColumns:"minmax(0,1fr) 340px", gap:0,
       animation:"fadeIn .35s ease",
     }} className="lightbox-inner">
       <style>{`@keyframes fadeIn{from{opacity:0}to{opacity:1}}`}</style>
 
       {/* image side */}
-      <div onClick={(e) => { if(e.target === e.currentTarget) onClose(); }} style={{
-        position:"relative", display:"flex", alignItems:"center", justifyContent:"center", padding:32, overflow:"hidden", cursor:"zoom-out",
-      }}>
+      <div style={{position:"relative", minWidth:0, height:"100%", overflow:"hidden"}}>
+        <div ref={row} className="lightbox-row" onScroll={(e) => {
+          const el = e.currentTarget, i = Math.round(el.scrollLeft / el.clientWidth);
+          if(shots[i]) setCur(i);
+        }}>
+          {shots.map((s, i) => (
+            <div key={s.id} className="lightbox-slide" aria-hidden={i !== cur} onClick={(e) => { if(e.target === e.currentTarget) onClose(); }}>
+              {Math.abs(i - cur) < 2 && <img src={s.previewUrl} alt={window.shotAlt(s)} style={{maxHeight:"90vh", maxWidth:"100%", objectFit:"contain", display:"block"}}/>}
+            </div>
+          ))}
+        </div>
         <button onClick={onClose} className="lightbox-close-mobile meta" style={{
-          position:"absolute", top:16, right:16,
+          position:"absolute", top:0, right:0, padding:"16px 16px 24px 32px",
           color:"rgba(255,255,255,.8)", display:"none", alignItems:"center", gap:6,
         }}>✕ Close</button>
-        <img
-          src={shot.previewUrl}
-          alt={window.shotAlt(shot)}
-          style={{maxHeight:"90vh", maxWidth:"100%", objectFit:"contain", display:"block"}}
-        />
+        {cur > 0 && <button className="lightbox-arrow" style={{left:0}} aria-label="Previous photo" onClick={() => go(-1)}>←</button>}
+        {cur < shots.length - 1 && <button className="lightbox-arrow" style={{right:0}} aria-label="Next photo" onClick={() => go(1)}>→</button>}
       </div>
 
       {/* meta side */}
